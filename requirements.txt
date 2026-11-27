@@ -1,0 +1,14 @@
+llama-index
+llama-index-core
+llama-index-vector-stores-faiss
+llama-index-llms-openai
+llama-index-embeddings-openai
+llama-index-packs-query
+llama-index-tools-tavily-research
+llama-index 
+python-dotenv
+openai>=1.78.0
+langgraph
+faiss-cpu
+pydantic
+tavily-python
