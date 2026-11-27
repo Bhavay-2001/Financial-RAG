@@ -11,6 +11,7 @@ from llama_index.tools.tavily_research import TavilyToolSpec
 from langgraph.types import Command
 from langgraph.graph import END
 from langchain_core.messages import AIMessage
+import numpy as np
 
 from helper import get_last_human_message, _msg_text
 from pydantic_models import DocEvalScore, KeepOrDrop, RouteDecision
@@ -65,7 +66,7 @@ async def retrieve_node(state: State) -> dict:
         # Production guardrail: Wrap network-bound vector search in a timeout 
         # to prevent a hanging vector DB from locking up a worker thread.
         docs = await asyncio.wait_for(
-            asyncio.to_thread(lambda: index.as_retriever(similarity_top_k=3).retrieve(q)),
+            asyncio.to_thread(lambda: index.as_retriever(similarity_top_k=15).retrieve(q)),
             timeout=25.0,
         )
         
@@ -180,14 +181,14 @@ async def refine_node(state: State) -> dict:
     
     # 2. Score all strips simultaneously in one batch call
     # scores = reranker.predict(pairs)
-    scores = await asyncio.to_thread(reranker.predict, pairs)
+    scores = np.asarray(await asyncio.to_thread(reranker.predict, pairs))
     
     # 3. Filter strips based on a threshold (ms-marco-MiniLM scores > 0 are generally relevant)
-    threshold = 0.0 
-    kept = [
-        strip for strip, score in zip(strips, scores) 
-        if score >= threshold
-    ]
+    order = scores.argsort()[::-1]                  # best first
+    order = [i for i in order if scores[i] >= 0.0]  # threshold
+    order = order[:5]                               # cap at 5
+
+    kept = [strips[i] for i in order]
 
     # 3. RECOMPOSE: combine the kept strips back together (internal knowledge)
     refined_context = "\n".join(kept).strip()
